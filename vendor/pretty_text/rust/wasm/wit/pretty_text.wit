@@ -1,0 +1,64 @@
+package discourse:pretty-text@0.3.0;
+
+/// Bump the package version when this file changes, so the host refuses a component built from another one.
+interface host {
+  record upload-url {
+    short-url: string,
+    url: string,
+    short-path: string,
+    base62-sha1: string,
+  }
+
+  record topic-info {
+    title: string,
+    href: string,
+  }
+
+  record hashtag {
+    relative-url: string,
+    kind: string,
+    slug: string,
+    id: string,
+    reference: string,
+    text: string,
+    style-type: option<string>,
+    icon: option<string>,
+    emoji: option<string>,
+  }
+
+  /// A client translation, without the `js.` prefix.
+  translate: func(key: string) -> string;
+  /// An empty template means the user has no avatar.
+  avatar-template: func(username: string) -> string;
+  /// An empty name means no primary group.
+  lookup-primary-user-group: func(username: string) -> string;
+  format-username: func(username: string) -> string;
+  /// Only the short URLs that resolve to an upload.
+  lookup-upload-urls: func(urls: list<string>) -> list<upload-url>;
+  get-topic-info: func(topic-id: s64) -> option<topic-info>;
+  /// An empty list of users means an anonymous lookup.
+  hashtag-lookup: func(slug: string, user-ids: list<s64>, types: list<string>) -> option<hashtag>;
+  random-u64: func() -> u64;
+}
+
+interface engine {
+  variant cook-error {
+    /// The options ask for something only the JavaScript engine does.
+    unsupported(string),
+    invalid-options(string),
+  }
+
+  /// The map from Unicode emoji to emoji names, as JSON; kept for later cooks.
+  set-emoji-unicode-replacements: func(json: string) -> result<_, string>;
+  /// Sets the plugins' Markdown extensions that later cooks use, set up in this order. Each one reads its site settings from the cook options.
+  use-extensions: func(names: list<string>) -> result<_, string>;
+  /// Cooks Markdown with PrettyText's options as JSON, `siteSettings` included.
+  cook: func(markdown: string, options: string) -> result<string, cook-error>;
+}
+
+world pretty-text {
+  import host;
+  export engine;
+  /// Warms the engine up before a snapshot; the snapshot tool removes it.
+  export wizer-initialize: func();
+}

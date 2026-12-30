@@ -1,0 +1,12 @@
+[package]
+name = "pretty_text_snapshot"
+description = "Snapshots the WebAssembly component after it has warmed up"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[dependencies]
+tokio = { version = "1", default-features = false, features = ["rt"] }
+wasmtime = { version = "50", default-features = false, features = ["component-model", "cranelift", "async", "runtime"] }
+wasmtime-wizer = { version = "50", features = ["wasmtime", "component-model"] }

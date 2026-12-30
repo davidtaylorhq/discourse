@@ -1,0 +1,26 @@
+{
+  "allowedIframes": [],
+  "paths": {
+    "baseUri": "",
+    "CDN": null,
+    "S3BaseUrl": null,
+    "S3CDN": null
+  },
+  "customEmoji": {},
+  "customEmojiTranslation": {},
+  "emojiDenyList": [],
+  "censoredRegexp": [],
+  "watchedWordsReplace": {},
+  "watchedWordsLink": {},
+  "additionalOptions": {},
+  "avatar_sizes": "24|48|72|96|120|144|240|288|360",
+  "hashtagTypesInPriorityOrder": [
+    "category",
+    "tag"
+  ],
+  "hashtagLookupLimit": 20,
+  "hashtagIcons": {
+    "category": "folder",
+    "tag": "tag"
+  }
+}

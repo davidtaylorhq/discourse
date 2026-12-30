@@ -1,0 +1,15 @@
+[package]
+name = "pretty_text_extensions"
+description = "The Markdown extensions of the plugins that the engine supports"
+version.workspace = true
+edition = "2024"
+license.workspace = true
+publish.workspace = true
+
+[dependencies]
+md-5 = { version = "0.10", default-features = false }
+pretty_text_engine = { workspace = true }
+
+[target.'cfg(unix)'.dev-dependencies]
+libc = "0.2"
+serde_json = { workspace = true }

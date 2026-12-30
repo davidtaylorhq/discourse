@@ -1,0 +1,17 @@
+[package]
+name = "pretty_text_native"
+description = "PrettyText as a Ruby extension"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[lib]
+name = "discourse_pretty_text"
+crate-type = ["cdylib"]
+
+[dependencies]
+magnus = { version = "0.9.4", default-features = false }
+pretty_text_engine = { workspace = true }
+pretty_text_extensions = { workspace = true }
+serde_json = { workspace = true }
