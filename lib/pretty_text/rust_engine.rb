@@ -24,7 +24,7 @@ module PrettyText
 
     # nil means the JavaScript engine.
     def self.from_env
-      case name = ENV["DISCOURSE_PRETTY_TEXT_ENGINE"]
+      case name = ENV.fetch("DISCOURSE_PRETTY_TEXT_ENGINE", "wasm")
       when nil, "", "mini_racer"
         nil
       when "wasm"

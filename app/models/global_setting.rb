@@ -377,9 +377,9 @@ class GlobalSetting
     when "0"
       :none
     when "1"
-      :all
+      ported_plugins
     when nil, ""
-      Rails.env.test? ? :none : :all
+      Rails.env.test? ? :none : ported_plugins
     else
       unless Rails.env.local?
         raise "LOAD_PLUGINS=#{ENV["LOAD_PLUGINS"].inspect} is only supported in development/test"
@@ -388,4 +388,21 @@ class GlobalSetting
     end
   end
   private_class_method :load_plugins_filter
+
+  # The Rust engine can't run Markdown extensions written in JavaScript.
+  UNPORTED_PLUGINS = %w[
+    chat
+    checklist
+    discourse-ai
+    discourse-events
+    discourse-graphviz
+    discourse-policy
+    footnote
+  ]
+
+  def self.ported_plugins
+    Dir[File.expand_path("../../plugins/*/plugin.rb", __dir__)].map { File.basename(File.dirname(it)) } -
+      UNPORTED_PLUGINS
+  end
+  private_class_method :ported_plugins
 end
