@@ -1,0 +1,180 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+usage() {
+  cat <<'USAGE'
+Usage: vendor/pretty_text/bin/build TARGET...
+
+Builds the committed binaries in Docker.
+
+  all             everything below
+  wasm            the WebAssembly component
+  native          the Ruby extension for every platform
+  x86_64-linux, aarch64-linux, arm64-darwin
+                  the Ruby extension for one platform
+  test            run the Rust tests
+  licenses        write THIRD_PARTY_LICENSES.md
+  --check         say which binaries don't match the source, without Docker
+
+DOCKER_ARGS adds arguments to `docker run`, such as DOCKER_ARGS="--cpus 4".
+USAGE
+}
+
+cd "$(dirname "${BASH_SOURCE[0]}")/.."
+
+RUBY_ABI=4.0
+RUBY_VERSION=4.0.2 # The patch release in the images below. Extensions work with every release of an ABI.
+PLATFORMS=(x86_64-linux aarch64-linux arm64-darwin)
+LIB=lib/discourse_pretty_text
+RECORD="$LIB/binaries.txt"
+
+native_image() {
+  case "$1" in
+    x86_64-linux) digest=f7fa7f596078264713966d653e91acf6f5e12389fd8d8db81550fa8b99e5b936 ;;
+    aarch64-linux) digest=a5f77df38dd2a1eceef294fb512c51c62e8b1f7deae8756295dda056f2ab8c30 ;;
+    arm64-darwin) digest=1bd4042bbc11ef4fb6878b80288356f36e222aaf0402e2bf083d7340988ea6ea ;;
+  esac
+  echo "rbsys/$1:0.9.130@sha256:$digest"
+}
+
+native_path() {
+  case "$1" in
+    *-darwin) echo "$LIB/native/$RUBY_ABI/$1/discourse_pretty_text.bundle" ;;
+    *) echo "$LIB/native/$RUBY_ABI/$1/discourse_pretty_text.so" ;;
+  esac
+}
+
+sha256() {
+  if command -v sha256sum >/dev/null; then sha256sum "$@"; else shasum -a 256 "$@"; fi
+}
+
+source_hash() {
+  find bin/build docker rust -name target -prune -o -name tests -prune -o -name .DS_Store -prune -o -type f -print |
+    LC_ALL=C sort | while read -r file; do sha256 "$file"; done | sha256 | cut -d ' ' -f 1
+}
+
+# A line of the record is "SOURCE-HASH BINARY-HASH PATH".
+record() {
+  local path=$1 lines
+  lines=$(grep -v " $path\$" "$RECORD" 2>/dev/null || true)
+  printf '%s\n%s %s %s\n' "$lines" "$SOURCE" "$(sha256 "$path" | cut -d ' ' -f 1)" "$path" |
+    sed '/^$/d' | LC_ALL=C sort -k 3 >"$RECORD.new"
+  mv "$RECORD.new" "$RECORD"
+  echo "Built $path ($(wc -c <"$path" | tr -d ' ') bytes)"
+}
+
+check() {
+  local status=0 path source binary expected
+  expected=$(source_hash)
+  for path in "$LIB/engine.wasm" $(for platform in "${PLATFORMS[@]}"; do native_path "$platform"; done); do
+    read -r source binary _ < <(grep " $path\$" "$RECORD" 2>/dev/null) || true
+    if [[ ! -f $path || -z ${binary:-} ]]; then
+      echo "$path is missing"
+    elif [[ $(sha256 "$path" | cut -d ' ' -f 1) != "$binary" ]]; then
+      echo "$path isn't the file that bin/build wrote"
+    elif [[ $source != "$expected" ]]; then
+      echo "$path was built from other source"
+    else
+      continue
+    fi
+    status=1
+  done
+  if ((status)); then echo "Run vendor/pretty_text/bin/build all"; else echo "The binaries match the source"; fi
+  return "$status"
+}
+
+# Runs SCRIPT with the source at /src, and gives the caller the files that it puts in /out.
+run() {
+  local cache=$1 image=$2 script=$3
+  shift 3
+  # shellcheck disable=SC2086
+  docker run --rm ${DOCKER_ARGS:-} "$@" \
+    -v "$PWD:/src:ro" -v "$OUT:/out" \
+    -v "discourse-pretty-text-$cache:/target" -v discourse-pretty-text-cargo:/usr/local/cargo/registry \
+    -e CARGO_TARGET_DIR=/target -e OWNER="$(id -u):$(id -g)" -w /src/rust --entrypoint bash \
+    "$image" -euo pipefail -c "$script"$'\nchown -R "$OWNER" /out' </dev/null
+}
+
+rust_image() {
+  docker build -q -t discourse-pretty-text-wasm - <docker/wasm.Dockerfile >/dev/null
+}
+
+build_wasm() {
+  rust_image
+  run wasm discourse-pretty-text-wasm '
+    cargo build --locked --profile wasm --target wasm32-unknown-unknown -p pretty_text_wasm
+    cargo build --locked --release -p pretty_text_snapshot
+    wasm-tools component new /target/wasm32-unknown-unknown/wasm/pretty_text_wasm.wasm -o /tmp/component.wasm
+    /target/release/pretty_text_snapshot /tmp/component.wasm /tmp/snapshot.wasm
+    wasm-tools strip --all /tmp/snapshot.wasm -o /out/engine.wasm
+    wasm-tools validate /out/engine.wasm'
+  install -m 644 "$OUT/engine.wasm" "$LIB/engine.wasm"
+  record "$LIB/engine.wasm"
+}
+
+build_native() {
+  local platform=$1 path suffix=.so
+  path=$(native_path "$platform")
+  if [[ $platform == *-darwin ]]; then suffix=.dylib; fi
+  # rb-sys asks $RUBY for the target's settings, so give it the target's rbconfig.rb.
+  run "$platform" "$(native_image "$platform")" '
+    config=$(dirname "$(find /usr/local/rake-compiler/ruby/*/ruby-$TARGET_RUBY -name rbconfig.rb)")
+    printf "#!/bin/sh\nexec ruby -I%s \"\$@\"\n" "$config" >/tmp/target-ruby
+    chmod +x /tmp/target-ruby
+    export RUBY=/tmp/target-ruby
+    cargo build --locked --release -p pretty_text_native
+    cp /target/$CARGO_BUILD_TARGET/release/libdiscourse_pretty_text$SUFFIX /out/$NAME' \
+    --platform linux/amd64 -e TARGET_RUBY="$RUBY_VERSION" -e NAME="${path##*/}" -e SUFFIX="$suffix"
+  mkdir -p "$(dirname "$path")"
+  install -m 755 "$OUT/${path##*/}" "$path"
+  record "$path"
+}
+
+write_licenses() {
+  rust_image
+  run test discourse-pretty-text-wasm '
+    for crate in native wasm; do
+      cargo about generate --fail --locked -c about.toml -m $crate/Cargo.toml about.hbs >/out/$crate.md
+    done'
+  {
+    cat rust/ported-licenses.md
+    printf '# Rust crates in the Ruby extension\n\nIt also has the Rust standard library, under the MIT license.\n\n'
+    cat "$OUT/native.md"
+    printf '# Rust crates in the WebAssembly component\n\nIt also has the Rust standard library, under the MIT license.\n\n'
+    cat "$OUT/wasm.md"
+  } | cat -s >THIRD_PARTY_LICENSES.md
+}
+
+run_tests() {
+  rust_image
+  run test discourse-pretty-text-wasm 'cargo test --locked'
+}
+
+if (($# == 0)); then
+  usage
+  exit 1
+fi
+
+OUT=$(mktemp -d)
+trap 'rm -rf "$OUT"' EXIT
+SOURCE=$(source_hash)
+
+for target in "$@"; do
+  case "$target" in
+    --check) check ;;
+    --help | -h) usage ;;
+    test) run_tests ;;
+    licenses) write_licenses ;;
+    wasm) build_wasm ;;
+    native) for platform in "${PLATFORMS[@]}"; do build_native "$platform"; done ;;
+    all)
+      build_wasm
+      for platform in "${PLATFORMS[@]}"; do build_native "$platform"; done
+      ;;
+    x86_64-linux | aarch64-linux | arm64-darwin) build_native "$target" ;;
+    *)
+      usage >&2
+      exit 1
+      ;;
+  esac
+done
