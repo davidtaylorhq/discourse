@@ -107,6 +107,9 @@ gem "mini_racer"
 
 gem "quick_racer", "~> 0.1.0"
 
+# Loaded only when DISCOURSE_PRETTY_TEXT_ENGINE is wasm or native
+gem "discourse_pretty_text", path: "vendor/pretty_text", require: false
+
 gem "highline", require: false
 
 # TODO: upgrade to Rack 3 now that Unicorn has been removed

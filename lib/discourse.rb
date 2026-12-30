@@ -1354,10 +1354,11 @@ module Discourse
       Thread.new { EmberAssets.script_chunks(exception: false) },
       Thread.new do
         if GlobalSetting.mini_racer_single_threaded
-          PrettyText.cook("warm up **pretty text**")
+          PrettyText.engine ? PrettyText.v8 : PrettyText.cook("warm up **pretty text**")
           AssetProcessor.v8
         end
       end,
+      Thread.new { PrettyText.engine&.warm_up },
     ].each(&:join)
   ensure
     @preloaded_rails = true

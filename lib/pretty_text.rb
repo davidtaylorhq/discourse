@@ -27,6 +27,7 @@ module PrettyText
 
   @mutex = Mutex.new
   @ctx_init = Mutex.new
+  @engine_init = Mutex.new
 
   def self.app_root
     Rails.root
@@ -136,6 +137,12 @@ module PrettyText
     @ctx
   end
 
+  # The Rust engine that `DISCOURSE_PRETTY_TEXT_ENGINE` picks, or nil for the JavaScript one.
+  def self.engine
+    return @engine if defined?(@engine)
+    @engine_init.synchronize { @engine ||= RustEngine.from_env&.tap(&:boot) }
+  end
+
   def self.reset_translations
     @mutex.synchronize do
       v8.call("__PrettyText.resetTranslations")
@@ -173,6 +180,7 @@ module PrettyText
     text = text || ""
 
     opt_input = markdown_options(opts)
+    return engine.cook(text, opt_input) if engine
 
     protect do
       DiscourseEvent.trigger(:markdown_context, v8)

@@ -4,6 +4,11 @@ GIT
   specs:
     raindrops (0.20.1)
 
+PATH
+  remote: vendor/pretty_text
+  specs:
+    discourse_pretty_text (0.1.0)
+
 GEM
   remote: https://rubygems.org/
   specs:
@@ -822,6 +827,7 @@ DEPENDENCIES
   discourse_ai-tokenizers
   discourse_dev_assets
   discourse_math_bundle
+  discourse_pretty_text!
   discourse_voice_assets
   dry-initializer (~> 3.1)
   ed25519
@@ -1014,6 +1020,7 @@ CHECKSUMS
   discourse_ai-tokenizers (0.4.2) sha256=61c2f254582a3ae69255115b2b072904361003612b5b0f52aa64773817aae413
   discourse_dev_assets (0.0.6) sha256=4dfe7946927aa3d61a4ba89b5aef39d6daaeb70e35d7125dc481806a5c0aea4e
   discourse_math_bundle (1.0.1) sha256=c7d82fa65c9680cab2f77daeba32c1b89e500faccd2269e050ab27d5e1bc8337
+  discourse_pretty_text (0.1.0)
   discourse_voice_assets (0.3.0) sha256=9b26b034cac3fbff541ed59ae45ead5aa811428dc7f0d4daaf73ae40351c45c5
   drb (2.2.3) sha256=0b00d6fdb50995fe4a45dea13663493c841112e4068656854646f418fda13373
   dry-initializer (3.2.0) sha256=37d59798f912dc0a1efe14a4db4a9306989007b302dcd5f25d0a2a20c166c4e3
