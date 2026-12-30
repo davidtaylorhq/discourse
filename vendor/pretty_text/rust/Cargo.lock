@@ -888,6 +888,15 @@ dependencies = [
 ]
 
 [[package]]
+name = "pretty_text_browser"
+version = "0.1.0"
+dependencies = [
+ "pretty_text_engine",
+ "pretty_text_extensions",
+ "serde_json",
+]
+
+[[package]]
 name = "pretty_text_engine"
 version = "0.1.0"
 dependencies = [

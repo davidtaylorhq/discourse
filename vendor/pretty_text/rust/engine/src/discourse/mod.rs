@@ -30,12 +30,35 @@ pub trait Host: Send + Sync {
     fn lookup_upload_urls(&self, _urls: &[String]) -> HashMap<String, (String, String, String)> {
         HashMap::new()
     }
+    /// The avatar and group of a quoted post, from a host that knows posts and not users.
+    fn quoted_post(&self, _post_number: Option<i64>, _topic_id: Option<i64>) -> Option<QuotedPost> {
+        None
+    }
     fn get_topic_info(&self, _topic_id: i64) -> Option<(String, String)> {
+        None
+    }
+    /// The HTML of a onebox the client already loaded.
+    fn lookup_onebox(&self, _url: &str) -> Option<String> {
+        None
+    }
+    /// An inline onebox the client already looked up; `None` while it hasn't been.
+    fn lookup_inline_onebox(&self, _url: &str) -> Option<InlineOnebox> {
         None
     }
     fn hashtag_lookup(&self, _slug: &str) -> Option<HashtagResult> {
         None
     }
+}
+
+pub struct QuotedPost {
+    pub avatar_html: String,
+    pub group: String,
+}
+
+/// An empty title means the lookup found nothing.
+pub struct InlineOnebox {
+    pub title: String,
+    pub css_class: String,
 }
 
 pub struct HashtagResult {
@@ -336,6 +359,8 @@ pub struct EngineConfig {
     pub topic_id: Option<i64>,
     pub post_id: Option<i64>,
     pub force_quote_link: bool,
+    /// Whether the host can look up topics for quotes. `getTopicInfo: false` says that it can't.
+    pub topic_info: bool,
     pub avatar_sizes: Vec<u32>,
     pub translations: std::sync::Arc<emoji::Translations>,
     pub allowed_href_schemes: Vec<String>,
@@ -378,6 +403,26 @@ pub struct Engine {
 /// Why the engine can't cook with these options the way PrettyText would, if it can't.
 pub fn unsupported_options(options: &Value) -> Option<String> {
     words::check(options).err()
+}
+
+/// The limit `oneboxes >= max_oneboxes_per_post` sets in JavaScript, where a missing or non-numeric setting sets none.
+fn max_oneboxes(v: Option<&Value>) -> usize {
+    let n = match v {
+        None => f64::NAN,
+        Some(Value::Null) => 0.0,
+        Some(Value::Bool(b)) => *b as u8 as f64,
+        Some(Value::Number(n)) => n.as_f64().unwrap_or(f64::NAN),
+        Some(Value::String(s)) => match mdit::utils::js_trim(s) {
+            "" => 0.0,
+            t => t.parse().unwrap_or(f64::NAN),
+        },
+        Some(_) => f64::NAN,
+    };
+    if n.is_nan() {
+        usize::MAX
+    } else {
+        n.max(0.0).ceil().min(usize::MAX as f64) as usize
+    }
 }
 
 fn s<'a>(v: &'a Value, k: &str) -> &'a str {
@@ -446,17 +491,14 @@ impl Engine {
             emoji_deny_list: str_list("emojiDenyList"),
             emoji_unicode_replacements: Default::default(),
             default_code_lang: s(ss, "default_code_lang").to_string(),
-            max_oneboxes: if s(options, "oneboxLimit") == "none" {
-                usize::MAX
-            } else {
-                ss.get("max_oneboxes_per_post").and_then(|x| x.as_u64()).unwrap_or(0) as usize
-            },
+            max_oneboxes: if s(options, "oneboxLimit") == "none" { usize::MAX } else { max_oneboxes(ss.get("max_oneboxes_per_post")) },
             secure_uploads: b(ss, "secure_uploads"),
             previewing,
             paths: Paths::new(options.get("paths").unwrap_or(&Value::Null)),
             topic_id: options.get("topicId").and_then(|x| x.as_i64()),
             post_id: options.get("postId").and_then(|x| x.as_i64()),
             force_quote_link: b(options, "forceQuoteLink"),
+            topic_info: options.get("getTopicInfo").and_then(|x| x.as_bool()).unwrap_or(true),
             avatar_sizes: {
                 let mut v: Vec<u32> = (if s(options, "avatar_sizes").is_empty() { s(ss, "avatar_sizes") } else { s(options, "avatar_sizes") })
                     .split('|')

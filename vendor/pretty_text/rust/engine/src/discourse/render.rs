@@ -147,6 +147,15 @@ pub fn image(out: &mut String, tokens: &mut [Token], idx: usize, md: &MarkdownIt
     let token = &mut tokens[idx];
     if let Some(&t) = suffixes.first() {
         if t == "video" || t == "audio" {
+            if t == "video" && md.discourse.previewing {
+                let orig = token.attr_get("data-orig-src").filter(|o| !o.is_empty()).or(token.attr_get("src")).unwrap_or("null");
+                let name = &orig[orig.rfind('/').map_or(0, |i| i + 1)..];
+                let id = escape_html(name.split('.').next().unwrap_or(""));
+                out.push_str(&format!(
+                    "<div class=\"onebox-placeholder-container\" data-orig-src-id=\"{id}\">\n        <span class=\"placeholder-icon video\"></span>\n      </div>"
+                ));
+                return;
+            }
             let src = escape_html(token.attr_get("src").unwrap_or("null"));
             let orig = token.attr_get("data-orig-src").map(|o| format!("data-orig-src=\"{}\"", escape_html(o))).unwrap_or_default();
             if t == "video" {

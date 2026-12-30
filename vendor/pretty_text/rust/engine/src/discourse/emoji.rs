@@ -153,7 +153,7 @@ pub fn get_url(url: &str, base_uri: &str) -> String {
 
 /// `emojiUnicodeReplacer` from the Ruby interface.
 pub fn replace_unicode(text: &str, map: &HashMap<String, String>) -> Option<String> {
-    if text.is_ascii() {
+    if text.is_ascii() || map.is_empty() {
         return None;
     }
     let mut out = String::with_capacity(text.len() + 8);

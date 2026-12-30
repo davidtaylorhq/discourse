@@ -31,6 +31,7 @@
 # The Rust Markdown engine's binaries and generated files
 vendor/pretty_text/lib/discourse_pretty_text/engine.wasm binary linguist-generated
 vendor/pretty_text/lib/discourse_pretty_text/native/** binary linguist-generated
+frontend/discourse/app/static/markdown-it/pretty-text.wasm binary linguist-generated
 vendor/pretty_text/rust/Cargo.lock linguist-generated
 vendor/pretty_text/rust/engine/src/gen/** linguist-generated
 vendor/pretty_text/rust/extensions/src/local_dates/tzdata.rs linguist-generated

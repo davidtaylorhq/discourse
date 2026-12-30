@@ -9,6 +9,7 @@ Builds the committed binaries in Docker.
 
   all             everything below
   wasm            the WebAssembly component
+  browser         the WebAssembly module for the composer preview
   native          the Ruby extension for every platform
   x86_64-linux, aarch64-linux, arm64-darwin
                   the Ruby extension for one platform
@@ -27,6 +28,7 @@ RUBY_VERSION=4.0.2 # The patch release in the images below. Extensions work with
 PLATFORMS=(x86_64-linux aarch64-linux arm64-darwin)
 LIB=lib/discourse_pretty_text
 RECORD="$LIB/binaries.txt"
+BROWSER=../../frontend/discourse/app/static/markdown-it/pretty-text.wasm
 
 native_image() {
   case "$1" in
@@ -66,7 +68,7 @@ record() {
 check() {
   local status=0 path source binary expected
   expected=$(source_hash)
-  for path in "$LIB/engine.wasm" $(for platform in "${PLATFORMS[@]}"; do native_path "$platform"; done); do
+  for path in "$LIB/engine.wasm" "$BROWSER" $(for platform in "${PLATFORMS[@]}"; do native_path "$platform"; done); do
     read -r source binary _ < <(grep " $path\$" "$RECORD" 2>/dev/null) || true
     if [[ ! -f $path || -z ${binary:-} ]]; then
       echo "$path is missing"
@@ -110,6 +112,15 @@ build_wasm() {
     wasm-tools validate /out/engine.wasm'
   install -m 644 "$OUT/engine.wasm" "$LIB/engine.wasm"
   record "$LIB/engine.wasm"
+}
+
+build_browser() {
+  rust_image
+  run wasm discourse-pretty-text-wasm '
+    cargo build --locked --profile browser --target wasm32-unknown-unknown -p pretty_text_browser
+    wasm-tools strip --all /target/wasm32-unknown-unknown/browser/pretty_text_browser.wasm -o /out/browser.wasm'
+  install -m 644 "$OUT/browser.wasm" "$BROWSER"
+  record "$BROWSER"
 }
 
 build_native() {
@@ -166,9 +177,11 @@ for target in "$@"; do
     test) run_tests ;;
     licenses) write_licenses ;;
     wasm) build_wasm ;;
+    browser) build_browser ;;
     native) for platform in "${PLATFORMS[@]}"; do build_native "$platform"; done ;;
     all)
       build_wasm
+      build_browser
       for platform in "${PLATFORMS[@]}"; do build_native "$platform"; done
       ;;
     x86_64-linux | aarch64-linux | arm64-darwin) build_native "$target" ;;

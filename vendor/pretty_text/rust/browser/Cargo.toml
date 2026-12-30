@@ -1,0 +1,17 @@
+[package]
+name = "pretty_text_browser"
+description = "PrettyText as a WebAssembly module for the composer preview"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[lib]
+crate-type = ["cdylib"]
+test = false
+doctest = false
+
+[dependencies]
+pretty_text_engine = { workspace = true }
+pretty_text_extensions = { workspace = true }
+serde_json = { workspace = true }

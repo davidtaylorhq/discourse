@@ -501,6 +501,7 @@ const FEATURE_LISTS: &[(u32, &[&str])] = &[
     (QUOTES, &["img[class=avatar]", "img[loading=lazy]", "blockquote[data-ai-generated=true]"]),
     (QUOTES, AI_BADGE),
     (IMAGE_GRID, &["div.d-image-grid", "div.d-image-grid[data-mode]"]),
+    (IMAGE_CONTROLS_PREVIEW, &["img[data-image-index]", "img[data-image-run]", "img[data-scale]"]),
     (
         HASHTAGS,
         &[
@@ -549,6 +550,7 @@ const D_WRAP: u32 = 1 << 8;
 const CODE: u32 = 1 << 9;
 const BBCODE_INLINE: u32 = 1 << 10;
 const ANCHOR: u32 = 1 << 11;
+const IMAGE_CONTROLS_PREVIEW: u32 = 1 << 12;
 
 /// Allowed tags and attributes; each tag, attribute and value carries the mask of the lists that allow it.
 #[derive(Default)]
@@ -650,6 +652,7 @@ impl AllowList {
             (on("table"), TABLE),
             (on("quotes"), QUOTES),
             (on("image-grid"), IMAGE_GRID),
+            (on("image-controls") && cfg.previewing, IMAGE_CONTROLS_PREVIEW),
             (on("hashtag-autocomplete"), HASHTAGS),
             (cfg.emoji, EMOJI),
             (on("d-wrap"), D_WRAP),

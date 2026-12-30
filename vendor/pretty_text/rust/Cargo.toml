@@ -1,7 +1,7 @@
 [workspace]
 resolver = "3"
-members = ["engine", "extensions", "native", "snapshot", "wasm"]
-default-members = ["engine", "extensions"]
+members = ["browser", "engine", "extensions", "native", "snapshot", "wasm"]
+default-members = ["browser", "engine", "extensions"]
 
 [workspace.package]
 version = "0.1.0"
@@ -22,6 +22,11 @@ strip = true
 [profile.wasm]
 inherits = "release"
 panic = "abort"
+
+[profile.browser]
+inherits = "release"
+panic = "abort"
+opt-level = "s"
 
 [profile.dev]
 opt-level = 1

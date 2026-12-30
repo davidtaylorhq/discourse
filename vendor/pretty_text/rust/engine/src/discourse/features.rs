@@ -43,6 +43,9 @@ pub fn install(md: &mut MarkdownIt) {
     if on(md, "upload-protocol") {
         md.core_rules.push("upload-protocol", upload_protocol, &[]);
     }
+    if previewing && on(md, "image-controls") && on(md, "upload-protocol") {
+        md.core_rules.after("upload-protocol", "resize-controls", image_controls, &[]);
+    }
     if on(md, "text-post-process") {
         md.core_rules.push("text-post-process", text_post_process, &[]);
     }
@@ -370,6 +373,7 @@ fn is_top_level(href: &str) -> bool {
 }
 
 fn onebox(state: &mut StateCore) {
+    let host = &state.md.discourse.host;
     let max = state.md.discourse.max_oneboxes;
     let mut count = 0usize;
     for i in 1..state.tokens.len() {
@@ -416,12 +420,29 @@ fn onebox(state: &mut StateCore) {
                 continue;
             }
             count += 1;
-            let c = &mut children[j];
             if !inline_mode {
-                c.attrs.push(("class".into(), "onebox".into()));
-                c.attrs.push(("target".into(), "_blank".into()));
+                if let Some(html) = host.lookup_onebox(&href) {
+                    for (k, t) in children[j..j + 3].iter_mut().enumerate() {
+                        t.ttype = "html_raw".into();
+                        t.content = if k == 0 { html.clone() } else { String::new() };
+                    }
+                } else {
+                    let c = &mut children[j];
+                    c.attrs.push(("class".into(), "onebox".into()));
+                    c.attrs.push(("target".into(), "_blank".into()));
+                }
             } else {
-                c.attr_join("class", "inline-onebox-loading");
+                match host.lookup_inline_onebox(&href) {
+                    Some(found) if !found.title.is_empty() => {
+                        children[j + 1].content = found.title;
+                        children[j].attr_join("class", "inline-onebox");
+                        if !found.css_class.is_empty() {
+                            children[j].attr_join("class", &found.css_class);
+                        }
+                    }
+                    Some(_) => {}
+                    None => children[j].attr_join("class", "inline-onebox-loading"),
+                }
             }
             j += 1;
         }
@@ -738,6 +759,83 @@ fn upload_protocol(state: &mut StateCore) {
     }
 }
 
+// ------------------------------------------------------------ image controls
+
+const IMAGE_SCALES: [&str; 3] = ["100", "75", "50"];
+
+fn digit_run(b: &[u8]) -> usize {
+    b.iter().take_while(|c| c.is_ascii_digit()).count()
+}
+
+/// `/^\d{1,4}x\d{1,4}(,\s*\d{1,3}%)?$/`
+fn is_image_size(part: &str) -> bool {
+    let b = part.as_bytes();
+    let w = digit_run(b);
+    if !(1..=4).contains(&w) || b.get(w) != Some(&b'x') {
+        return false;
+    }
+    let h = digit_run(&b[w + 1..]);
+    if !(1..=4).contains(&h) {
+        return false;
+    }
+    let rest = &part[w + 1 + h..];
+    if rest.is_empty() {
+        return true;
+    }
+    let Some(rest) = rest.strip_prefix(',') else { return false };
+    let rest = rest.trim_start_matches(is_js_space);
+    let p = digit_run(rest.as_bytes());
+    (1..=3).contains(&p) && &rest[p..] == "%"
+}
+
+/// `/\d{1,4}x\d{1,4}/`, unanchored.
+fn has_image_size(part: &str) -> bool {
+    part.as_bytes().windows(3).any(|w| w[0].is_ascii_digit() && w[1] == b'x' && w[2].is_ascii_digit())
+}
+
+fn append_image_metadata(index: usize, t: &mut Token) {
+    let scale = t
+        .content
+        .split('|')
+        .find(|p| has_image_size(p))
+        .map(|p| js_trim(p.rsplit(',').next().unwrap_or("")).replacen('%', "", 1))
+        .filter(|s| IMAGE_SCALES.contains(&s.as_str()))
+        .unwrap_or_else(|| "100".into());
+    t.attrs.push(("data-image-index".into(), index.to_string()));
+    t.attrs.push(("data-scale".into(), scale));
+}
+
+fn append_image_run(tokens: &mut [Token]) {
+    let count = tokens.iter().filter(|t| t.is("image")).count();
+    if let Some(first) = tokens.first_mut() {
+        if first.tag == "img" && first.attr_index("data-image-index").is_some() {
+            first.attrs.push(("data-image-run".into(), count.to_string()));
+        }
+    }
+}
+
+/// `image-controls.js`: marks upload images with their index and scale for the composer preview.
+fn image_controls(state: &mut StateCore) {
+    let mut index = 0;
+    for block in state.tokens.iter_mut() {
+        // Children are checked against the block's content, as in the JavaScript.
+        let upload = block.content.contains("upload://");
+        if block.tag == "img" && upload && block.content.split('|').any(is_image_size) {
+            append_image_metadata(index, block);
+            index += 1;
+        }
+        let Some(children) = block.children.as_mut() else { continue };
+        for c in children.iter_mut() {
+            if c.tag == "img" && upload && c.content.split('|').any(is_image_size) {
+                append_image_metadata(index, c);
+                index += 1;
+            }
+        }
+        append_image_run(children);
+    }
+    append_image_run(&mut state.tokens);
+}
+
 // ------------------------------------------------------------ tables
 
 const PIPE_PLACEHOLDER: char = '\0';
@@ -985,8 +1083,10 @@ pub fn quote_before(state: &mut StateBlock, info: &BBTag) {
             display_name = Some(split[..end].join(", "));
         }
     }
-    let avatar = avatar_img(username.as_deref(), cfg);
-    let group = username.as_deref().and_then(|u| cfg.host.lookup_primary_user_group(u));
+    let (avatar, group) = match cfg.host.quoted_post(post_number, topic_id) {
+        Some(post) => (post.avatar_html, Some(post.group)),
+        None => (avatar_img(username.as_deref(), cfg), username.as_deref().and_then(|u| cfg.host.lookup_primary_user_group(u))),
+    };
     let display = display_name.filter(|d| !d.is_empty()).or_else(|| username.as_ref().map(|u| cfg.host.format_username(u)));
 
     let mut attrs: Vec<(crate::mdit::token::Str, String)> = Vec::new();
@@ -1013,7 +1113,7 @@ pub fn quote_before(state: &mut StateBlock, info: &BBTag) {
     state.push("bbcode_open", "aside", 1).attrs = attrs;
     if has_user {
         let for_other = cfg.topic_id.map(|t| Some(t) != topic_id).unwrap_or(false);
-        let off_topic = post_number.filter(|p| *p != 0).is_some() && (for_other || cfg.force_quote_link);
+        let off_topic = post_number.filter(|p| *p != 0).is_some() && cfg.topic_info && (for_other || cfg.force_quote_link);
         state.push("quote_header_open", "div", 1).attrs = vec![("class".into(), "title".into())];
         state.push("quote_controls_open", "div", 1).attrs = vec![("class".into(), "quote-controls".into())];
         state.push("quote_controls_close", "div", -1);
