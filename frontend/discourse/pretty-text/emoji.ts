@@ -56,6 +56,17 @@ export function registerEmoji(code: string, url: string, group?: string) {
   extendedEmojiMap.set(code, { url, group });
 }
 
+/**
+ * Lists the registered custom emoji.
+ *
+ * @returns The image url of each custom emoji, by name.
+ */
+export function customEmojiUrls(): Record<string, string> {
+  return Object.fromEntries(
+    [...extendedEmojiMap].map(([code, { url }]) => [code, url])
+  );
+}
+
 export { emojiReplacementRegex };
 
 function textEmojiRegex(inlineEmoji?: boolean) {

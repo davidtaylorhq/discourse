@@ -103,6 +103,15 @@ export async function cook(
 export async function generateCookFunction(
   options?: MarkdownOptions
 ): Promise<(text: string | null | undefined) => string> {
+  const extensions = helperContext().site.rust_markdown_extensions;
+  if (extensions && options?.previewing) {
+    const engine = await waitForPromise(
+      import("discourse/static/markdown-it/rust-engine")
+    );
+    return await waitForPromise(
+      engine.generateCookFunction(options, extensions)
+    );
+  }
   return await withEngine("generateCookFunction", options);
 }
 

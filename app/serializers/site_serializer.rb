@@ -43,6 +43,7 @@ class SiteSerializer < ApplicationSerializer
     :watched_words_link,
     :categories,
     :markdown_additional_options,
+    :rust_markdown_extensions,
     :hashtag_configurations,
     :hashtag_icons,
     :anonymous_default_navigation_menu_tags,
@@ -360,6 +361,14 @@ class SiteSerializer < ApplicationSerializer
 
   def markdown_additional_options
     Site.markdown_additional_options
+  end
+
+  def rust_markdown_extensions
+    PrettyText.engine.extensions
+  end
+
+  def include_rust_markdown_extensions?
+    PrettyText.engine.present?
   end
 
   def hashtag_configurations

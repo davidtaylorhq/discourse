@@ -220,6 +220,7 @@ interface ExpectedSiteFields {
   watched_words_link?: Record<string, ExpectedWatchedWord> | null;
   categories: Category[];
   markdown_additional_options?: Record<string, unknown>;
+  rust_markdown_extensions?: string[];
   hashtag_configurations?: Record<string, string[]>;
   hashtag_icons?: Record<string, string>;
   anonymous_default_navigation_menu_tags?: ExpectedSidebarTag[];

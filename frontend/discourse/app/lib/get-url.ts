@@ -198,6 +198,15 @@ export function setupS3CDN(
 }
 
 /**
+ * The URL prefixes that the server passes to its Markdown engine as `paths`.
+ *
+ * @returns The base URI, CDN, S3 base URL and S3 CDN.
+ */
+export function markdownPaths() {
+  return { baseUri: getURL(""), CDN: cdn, S3BaseUrl, S3CDN };
+}
+
+/**
  * Whether a URL stays inside the site's base URI. It tells navigation on the same host
  * but outside the prefix directory apart, for example from `/forum` to `/about-us`.
  *

@@ -79,12 +79,12 @@ module PrettyText
       PrettyText.cook("warm up https://www.discourse.org")
     end
 
-    private
-
     # In the order that the JavaScript engine loads them.
     def extensions
       Discourse.plugins.filter_map { EXTENSIONS[it.name] }
     end
+
+    private
 
     # The `host` interface of vendor/pretty_text/rust/wasm/wit/pretty_text.wit.
     def lookups

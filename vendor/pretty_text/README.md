@@ -7,7 +7,13 @@ There are two builds of the same Rust code:
 - **wasm**: a WebAssembly component that runs in Wasmtime. Each cook gets a new instance with a limit on its memory and on the instructions it runs. It works on every platform that the `wasmtime` gem supports.
 - **native**: a Ruby extension. It runs in the Ruby process, holds the GVL while it cooks, and has no limit on time or memory. A panic, or blocks nested more than 250 deep, raise a Ruby error.
 
-The browser still uses the JavaScript engine for the composer preview.
+## In the browser
+
+With either build on the server, the composer preview uses the same Rust code in the browser, as a WebAssembly module of 2.9 MB (0.8 MB with gzip, 0.6 MB with brotli). It loads when the composer opens. There is no fallback: if it fails, the error is in the console and the preview stays as it was.
+
+Everything else in the browser uses the JavaScript engine: the rich text editor, chat, link detection and single calls to `cook`. The composer detects links as you paste, so it still loads markdown-it too.
+
+With `mini_racer`, the browser loads none of this.
 
 ## Choose an engine
 
@@ -50,6 +56,7 @@ You need Docker. You don't need Rust, and `bundle install` never compiles anythi
 ```
 vendor/pretty_text/bin/build all            # every binary
 vendor/pretty_text/bin/build wasm           # only the component
+vendor/pretty_text/bin/build browser        # only the module for the composer preview
 vendor/pretty_text/bin/build native         # only the extensions
 vendor/pretty_text/bin/build aarch64-linux  # one platform's extension
 vendor/pretty_text/bin/build --check        # do the binaries match the source?
@@ -92,6 +99,7 @@ bin/rails runner 'print Emoji.unicode_replacements_json' > vendor/pretty_text/ru
 - `rust/wasm`: the component. `wit/pretty_text.wit` is its interface.
 - `rust/snapshot`: runs the component's warm-up at build time and saves its memory, so that a new instance starts warm. That memory is most of the size of `engine.wasm`.
 - `rust/native`: the Ruby extension
+- `rust/browser`: the module for the composer preview. `frontend/discourse/app/static/markdown-it/rust-engine.js` loads it and answers its lookups.
 - `lib/pretty_text/rust_engine.rb`, `wasm_engine.rb` and `native_engine.rb` in Discourse: the Ruby side
 
 ## Known gaps
