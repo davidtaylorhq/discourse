@@ -27,3 +27,13 @@
 *.PDF  diff=astextplain
 *.rtf  diff=astextplain
 *.RTF  diff=astextplain
+
+# The Rust Markdown engine's binaries and generated files
+vendor/pretty_text/lib/discourse_pretty_text/engine.wasm binary linguist-generated
+vendor/pretty_text/lib/discourse_pretty_text/native/** binary linguist-generated
+vendor/pretty_text/rust/Cargo.lock linguist-generated
+vendor/pretty_text/rust/engine/src/gen/** linguist-generated
+vendor/pretty_text/rust/extensions/src/local_dates/tzdata.rs linguist-generated
+vendor/pretty_text/rust/wasm/warmup/*.json linguist-generated
+vendor/pretty_text/test/fixtures/*.json linguist-generated
+vendor/pretty_text/THIRD_PARTY_LICENSES.md linguist-generated
